@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Player — CodeAlpha Task 4</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    background: #08080d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* AMBIENT BG */
+  .ambient {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: background 1s ease;
+  }
+
+  .page-title {
+    position: fixed;
+    top: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #333;
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    z-index: 10;
+  }
+
+  .player-wrap {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+    max-width: 760px;
+    width: 100%;
+  }
+
+  /* MAIN CARD */
+  .player-card {
+    flex: 1;
+    background: #12121c;
+    border-radius: 20px;
+    border: 1px solid #1e1e30;
+    overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6);
+  }
+
+  /* ALBUM ART */
+  .album-section {
+    position: relative;
+    height: 260px;
+    overflow: hidden;
+    background: #0a0a14;
+  }
+  .album-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: all 0.8s ease;
+    filter: brightness(0.7);
+  }
+  .album-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 30%, #12121c 100%);
+  }
+  .album-meta {
+    position: absolute;
+    bottom: 1.5rem;
+    left: 1.5rem;
+    right: 1.5rem;
+  }
+  .song-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.2;
+    margin-bottom: 0.25rem;
+    letter-spacing: -0.02em;
+  }
+  .song-artist {
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.6);
+    font-weight: 400;
+  }
+
+  /* VINYL DISC */
+  .vinyl-wrap {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 80px;
+    height: 80px;
+  }
+  .vinyl {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #333 0%, #111 60%, #222 100%);
+    border: 2px solid #444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .vinyl::before {
+    content: '';
+    position: absolute;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--accent-color, #a855f7);
+    z-index: 2;
+  }
+  .vinyl::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.05);
+    box-shadow: 0 0 0 8px rgba(255,255,255,0.02), 0 0 0 16px rgba(255,255,255,0.02), 0 0 0 24px rgba(255,255,255,0.01);
+  }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .vinyl.spinning { animation: spin 2s linear infinite; }
+
+  /* CONTROLS SECTION */
+  .controls-section { padding: 1.5rem; }
+
+  /* PROGRESS */
+  .progress-area { margin-bottom: 1.25rem; }
+  .time-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: #555;
+    margin-bottom: 0.5rem;
+  }
+  .progress-bar {
+    width: 100%;
+    height: 4px;
+    background: #1e1e30;
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+    transition: height 0.2s;
+  }
+  .progress-bar:hover { height: 6px; }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent-color, #a855f7);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.1s linear;
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: -5px; top: 50%;
+    transform: translateY(-50%);
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent-color, #a855f7);
+    opacity: 0;
+    transition: opacity 0.2s;
+    box-shadow: 0 0 8px var(--accent-color, #a855f7);
+  }
+  .progress-bar:hover .progress-fill::after { opacity: 1; }
+
+  /* MAIN CONTROLS */
+  .main-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .ctrl-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    border-radius: 50%;
+    color: #555;
+  }
+  .ctrl-btn:hover { color: #fff; transform: scale(1.1); }
+  .ctrl-btn svg { display: block; }
+  .ctrl-btn.small { width: 36px; height: 36px; }
+  .ctrl-btn.medium { width: 44px; height: 44px; color: #ccc; }
+  .ctrl-btn.play-btn {
+    width: 60px; height: 60px;
+    background: var(--accent-color, #a855f7);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(168,85,247,0.4);
+  }
+  .ctrl-btn.play-btn:hover {
+    transform: scale(1.08);
+    box-shadow: 0 6px 28px rgba(168,85,247,0.6);
+  }
+  .ctrl-btn.active { color: var(--accent-color, #a855f7); }
+
+  /* VOLUME */
+  .volume-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #1e1e30;
+  }
+  .volume-icon { color: #555; flex-shrink: 0; }
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    background: #1e1e30;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent-color, #a855f7);
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 6px rgba(168,85,247,0.5);
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+  .vol-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: #555;
+    min-width: 32px;
+    text-align: right;
+  }
+
+  /* PLAYLIST */
+  .playlist-card {
+    width: 240px;
+    background: #12121c;
+    border-radius: 16px;
+    border: 1px solid #1e1e30;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .playlist-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #1e1e30;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .playlist-header span {
+    font-size: 0.75rem;
+    color: #555;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .playlist-header .count {
+    background: #1e1e30;
+    padding: 0.2rem 0.6rem;
+    border-radius: 99px;
+    font-size: 0.7rem;
+    color: #666;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .playlist-items { padding: 0.5rem 0; max-height: 340px; overflow-y: auto; }
+  .playlist-items::-webkit-scrollbar { width: 3px; }
+  .playlist-items::-webkit-scrollbar-track { background: transparent; }
+  .playlist-items::-webkit-scrollbar-thumb { background: #2e2e45; border-radius: 2px; }
+
+  .pl-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 1.25rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .pl-item:hover { background: #1a1a28; }
+  .pl-item.active { background: #1a1a28; }
+  .pl-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent-color, #a855f7);
+    border-radius: 0 2px 2px 0;
+  }
+
+  .pl-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: #444;
+    min-width: 16px;
+    text-align: center;
+  }
+  .pl-item.active .pl-num {
+    color: var(--accent-color, #a855f7);
+  }
+
+  .pl-thumb {
+    width: 36px; height: 36px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+    filter: grayscale(30%);
+  }
+  .pl-item.active .pl-thumb { filter: none; }
+
+  .pl-info { flex: 1; min-width: 0; }
+  .pl-name {
+    font-size: 0.82rem;
+    color: #aaa;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pl-item.active .pl-name { color: #fff; }
+  .pl-artist {
+    font-size: 0.7rem;
+    color: #444;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pl-dur {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: #444;
+  }
+
+  /* BARS ANIMATION */
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 16px;
+    margin-left: auto;
+  }
+  .bar {
+    width: 3px;
+    background: var(--accent-color, #a855f7);
+    border-radius: 1px;
+    animation: none;
+  }
+  .pl-item.active.playing .bar {
+    animation: barBounce 0.6s ease infinite alternate;
+  }
+  .bar:nth-child(2) { animation-delay: 0.1s; }
+  .bar:nth-child(3) { animation-delay: 0.2s; }
+  @keyframes barBounce {
+    from { height: 4px; }
+    to { height: 14px; }
+  }
+
+  @media (max-width: 660px) {
+    .player-wrap { flex-direction: column; }
+    .playlist-card { width: 100%; }
+    .playlist-items { max-height: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient" id="ambient"></div>
+<div class="page-title">CodeAlpha — Task 4</div>
+
+<div class="player-wrap">
+  <!-- MAIN PLAYER -->
+  <div class="player-card">
+    <div class="album-section">
+      <img class="album-art" id="albumArt" src="" alt="">
+      <div class="album-overlay"></div>
+      <div class="vinyl-wrap">
+        <div class="vinyl" id="vinyl"></div>
+      </div>
+      <div class="album-meta">
+        <div class="song-title" id="songTitle">Loading...</div>
+        <div class="song-artist" id="songArtist">Artist</div>
+      </div>
+    </div>
+
+    <div class="controls-section">
+      <div class="progress-area">
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="duration">0:00</span>
+        </div>
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="main-controls">
+        <button class="ctrl-btn small" id="shuffleBtn" title="Shuffle">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 3 21 3 21 8"/><polyline points="4 20 21 3"/><polyline points="21 16 21 21 16 21"/>
+            <line x1="4" y1="4" x2="9" y2="9"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn medium" id="prevBtn" title="Previous">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+        </button>
+        <button class="ctrl-btn play-btn" id="playBtn" title="Play/Pause">
+          <svg id="playIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="ctrl-btn medium" id="nextBtn" title="Next">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm2.5-6 5.5 3.9V8.1z"/></svg>
+        </button>
+        <button class="ctrl-btn small" id="repeatBtn" title="Repeat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="volume-row">
+        <svg class="volume-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+        </svg>
+        <input type="range" id="volumeSlider" min="0" max="100" value="70">
+        <span class="vol-value" id="volValue">70%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYLIST -->
+  <div class="playlist-card">
+    <div class="playlist-header">
+      <span>Playlist</span>
+      <span class="count" id="plCount">0 tracks</span>
+    </div>
+    <div class="playlist-items" id="playlistItems"></div>
+  </div>
+</div>
+
+<audio id="audio"></audio>
+
+<script>
+const playlist = [
+  {
+    title: "Chill Lofi Beats",
+    artist: "Lofi Dream",
+    duration: "3:24",
+    durationSec: 204,
+    color: "#a855f7",
+    img: "https://picsum.photos/seed/lofi/400/400",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+  },
+  {
+    title: "Summer Vibes",
+    artist: "Wave Collective",
+    duration: "4:05",
+    durationSec: 245,
+    color: "#f59e0b",
+    img: "https://picsum.photos/seed/summer/400/400",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
+  },
+  {
+    title: "Midnight Jazz",
+    artist: "Blue Note Trio",
+    duration: "5:12",
+    durationSec: 312,
+    color: "#3b82f6",
+    img: "https://picsum.photos/seed/jazz/400/400",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"
+  },
+  {
+    title: "Neon City",
+    artist: "Synthwave X",
+    duration: "3:48",
+    durationSec: 228,
+    color: "#ec4899",
+    img: "https://picsum.photos/seed/neon/400/400",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3"
+  },
+  {
+    title: "Forest Rain",
+    artist: "Ambient Studio",
+    duration: "6:00",
+    durationSec: 360,
+    color: "#10b981",
+    img: "https://picsum.photos/seed/rain/400/400",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3"
+  },
+  {
+    title: "Electric Soul",
+    artist: "Funk Machine",
+    duration: "4:33",
+    durationSec: 273,
+    color: "#f97316",
+    img: "https://picsum.photos/seed/soul/400/400",
+    src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3"
+  },
+];
+
+let currentIndex = 0;
+let isPlaying = false;
+let isShuffle = false;
+let isRepeat = false;
+const audio = document.getElementById('audio');
+
+function setAccent(color) {
+  document.documentElement.style.setProperty('--accent-color', color);
+  document.querySelector('.ctrl-btn.play-btn').style.background = color;
+  document.querySelector('.ctrl-btn.play-btn').style.boxShadow = `0 4px 20px ${color}55`;
+}
+
+function loadTrack(i) {
+  const track = playlist[i];
+  currentIndex = i;
+  document.getElementById('songTitle').textContent = track.title;
+  document.getElementById('songArtist').textContent = track.artist;
+  document.getElementById('albumArt').src = track.img;
+  document.getElementById('duration').textContent = track.duration;
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('currentTime').textContent = '0:00';
+  setAccent(track.color);
+  audio.src = track.src;
+  audio.volume = document.getElementById('volumeSlider').value / 100;
+  updatePlaylist();
+}
+
+function play() {
+  audio.play().then(() => {
+    isPlaying = true;
+    document.getElementById('playIcon').innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+    document.getElementById('vinyl').classList.add('spinning');
+    updatePlaylist();
+  }).catch(() => {
+    // Demo fallback if audio can't load — simulate progress
+    isPlaying = true;
+    document.getElementById('playIcon').innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+    document.getElementById('vinyl').classList.add('spinning');
+    updatePlaylist();
+    simulateProgress();
+  });
+}
+
+function pause() {
+  audio.pause();
+  isPlaying = false;
+  document.getElementById('playIcon').innerHTML = '<path d="M8 5v14l11-7z"/>';
+  document.getElementById('vinyl').classList.remove('spinning');
+  updatePlaylist();
+}
+
+let simInterval = null;
+let simTime = 0;
+function simulateProgress() {
+  if (simInterval) clearInterval(simInterval);
+  const track = playlist[currentIndex];
+  simInterval = setInterval(() => {
+    if (!isPlaying) { clearInterval(simInterval); return; }
+    simTime += 1;
+    if (simTime >= track.durationSec) {
+      simTime = 0;
+      clearInterval(simInterval);
+      nextTrack();
+      return;
+    }
+    const pct = (simTime / track.durationSec) * 100;
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('currentTime').textContent = formatTime(simTime);
+  }, 1000);
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2, '0')}`;
+}
+
+function nextTrack() {
+  simTime = 0;
+  if (isShuffle) {
+    let r;
+    do { r = Math.floor(Math.random() * playlist.length); } while (r === currentIndex);
+    loadTrack(r);
+  } else {
+    loadTrack((currentIndex + 1) % playlist.length);
+  }
+  if (isPlaying) play();
+}
+
+function prevTrack() {
+  simTime = 0;
+  if (audio.currentTime > 3) { audio.currentTime = 0; simTime = 0; return; }
+  loadTrack((currentIndex - 1 + playlist.length) % playlist.length);
+  if (isPlaying) play();
+}
+
+function updatePlaylist() {
+  const items = document.getElementById('playlistItems');
+  items.innerHTML = playlist.map((t, i) => `
+    <div class="pl-item ${i === currentIndex ? 'active' : ''} ${i === currentIndex && isPlaying ? 'playing' : ''}" onclick="selectTrack(${i})">
+      <span class="pl-num">${i === currentIndex && isPlaying ? '' : i + 1}</span>
+      ${i === currentIndex && isPlaying ? `<div class="bars"><div class="bar" style="height:8px"></div><div class="bar" style="height:14px"></div><div class="bar" style="height:6px"></div></div>`.replace('</div></div>', '') + '<div class="bar" style="height:10px"></div></div>' : ''}
+      <img class="pl-thumb" src="${t.img}" alt="">
+      <div class="pl-info">
+        <div class="pl-name">${t.title}</div>
+        <div class="pl-artist">${t.artist}</div>
+      </div>
+      <span class="pl-dur">${t.duration}</span>
+    </div>
+  `).join('');
+  document.getElementById('plCount').textContent = `${playlist.length} tracks`;
+}
+
+function selectTrack(i) {
+  simTime = 0;
+  loadTrack(i);
+  play();
+}
+
+// Events
+document.getElementById('playBtn').addEventListener('click', () => {
+  if (isPlaying) pause();
+  else play();
+});
+document.getElementById('nextBtn').addEventListener('click', nextTrack);
+document.getElementById('prevBtn').addEventListener('click', prevTrack);
+document.getElementById('shuffleBtn').addEventListener('click', () => {
+  isShuffle = !isShuffle;
+  document.getElementById('shuffleBtn').classList.toggle('active', isShuffle);
+});
+document.getElementById('repeatBtn').addEventListener('click', () => {
+  isRepeat = !isRepeat;
+  audio.loop = isRepeat;
+  document.getElementById('repeatBtn').classList.toggle('active', isRepeat);
+});
+
+document.getElementById('volumeSlider').addEventListener('input', (e) => {
+  audio.volume = e.target.value / 100;
+  document.getElementById('volValue').textContent = e.target.value + '%';
+});
+
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  const pct = (audio.currentTime / audio.duration) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('currentTime').textContent = formatTime(audio.currentTime);
+});
+
+audio.addEventListener('ended', () => {
+  if (!isRepeat) nextTrack();
+});
+
+document.getElementById('progressBar').addEventListener('click', (e) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  if (audio.duration) {
+    audio.currentTime = pct * audio.duration;
+  } else {
+    simTime = Math.floor(pct * playlist[currentIndex].durationSec);
+  }
+  document.getElementById('progressFill').style.width = (pct * 100) + '%';
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { e.preventDefault(); isPlaying ? pause() : play(); }
+  if (e.key === 'ArrowRight') nextTrack();
+  if (e.key === 'ArrowLeft') prevTrack();
+});
+
+// Init
+loadTrack(0);
+</script>
+</body>
+</html>
